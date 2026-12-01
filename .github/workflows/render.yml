@@ -33,10 +33,12 @@ jobs:
       - name: Prepare temp dir
         run: mkdir -p "${{ runner.temp }}/remotion-tmp"
       - name: Render
-        run: npx remotion render src/index.ts "${{ inputs.composition }}" "out/${{ inputs.out }}.mp4" --codec h264 --crf 16 --scale "${{ inputs.scale }}"
+        run: npx remotion render src/index.ts "${{ inputs.composition }}" "out/${{ inputs.out }}.mp4" --codec h264 --crf 16 --scale "${{ inputs.scale }}" --timeout 120000
         env:
           TEMP: ${{ runner.temp }}/remotion-tmp
           TMP: ${{ runner.temp }}/remotion-tmp
+        # 120s/frame: the full post chain (ink + DOF + bloom + tone + grade + grain)
+        # is slow on a CPU runner, and crossfade frames render two scenes at once.
       - name: Upload video
         uses: actions/upload-artifact@v4
         with:
