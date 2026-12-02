@@ -18,6 +18,12 @@ export type Outfit = {
   jacket: string; pants: string; boots: string; hat?: string | null; belt?: string | null; buttons?: string; rifle?: boolean;
   sash?: string; sword?: boolean; moustache?: string; skin?: string; head?: number; cap?: string; hair?: string; dress?: string;
   build?: Build;
+  /** pharaoh's broad gold collar (colour) — drawn as concentric arcs across the upper chest */
+  collar?: string;
+  /** worker's headband (colour) — a band across the forehead */
+  headband?: string;
+  /** bare chest (no buttons on the torso): pharaoh and workers */
+  bare?: boolean;
 };
 type P2 = [number, number];
 
@@ -412,12 +418,64 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
     p.poly(body, null, ow);
     const [bx, by] = R([[cx, yb + 1 * u]])[0];
     p.ell(bx, by, 0.45 * W, 0.05 * HH, "#1d1b22", ow, 0, 360, (a * 180) / Math.PI);
+  } else if (o.hat === "nemes") {
+    // pharaoh's striped nemes headdress (gold + lapis blue): a top band across the forehead and two drapes
+    // falling to the shoulders, framing the face without covering it. Stripes are horizontal bands clipped to
+    // each piece; the uraeus (gold cobra) sits at the forehead centre.
+    const GOLD = "#d9a441", BLUE = "#2f5f8a";
+    const stripe = (pts: P2[]) => {
+      p.poly(pts, GOLD, ow);
+      p.clip(pts, () => {
+        let y0 = Math.min(...pts.map((q) => q[1])), y1 = Math.max(...pts.map((q) => q[1]));
+        const n = 4, step = (y1 - y0) / n;
+        p.g.fillStyle = BLUE;
+        for (let i = 0; i < n; i += 2) p.g.fillRect(cx - 2 * H.a, y0 + i * step, 4 * H.a, step * 0.85);
+      });
+    };
+    if (!side) {
+      const band: P2[] = [[cx - 1.02 * H.a, hc - 0.12 * HH], [cx - 0.85 * H.a, crown - 0.18 * HH], [cx, crown - 0.28 * HH],
+        [cx + 0.85 * H.a, crown - 0.18 * HH], [cx + 1.02 * H.a, hc - 0.12 * HH], [cx + 0.78 * H.a, hc - 0.34 * HH],
+        [cx - 0.78 * H.a, hc - 0.34 * HH]];
+      stripe(R(band));
+      for (const s of [-1, 1]) {
+        const drape: P2[] = [[cx + s * 0.95 * H.a, hc - 0.3 * HH], [cx + s * 1.18 * H.a, hc + 0.1 * HH],
+          [cx + s * 1.08 * H.a, hc + 0.88 * HH], [cx + s * 0.72 * H.a, hc + 0.88 * HH],
+          [cx + s * 0.68 * H.a, hc + 0.2 * HH], [cx + s * 0.72 * H.a, hc - 0.3 * HH]];
+        stripe(R(drape));
+      }
+      // uraeus: gold cobra at the forehead centre
+      const [ux, uy] = R([[cx, hc - 0.34 * HH]])[0];
+      p.ell(ux, uy - 6 * u, 3.5 * u, 9 * u, GOLD, 1.8 * u);
+      p.dot(ux, uy - 14 * u, 3 * u, GOLD);
+    } else {
+      // profile: the cloth drapes down the back of the head to the shoulders, with a band over the crown
+      const back: P2[] = [[cx - 0.9 * H.a, crown - 0.2 * HH], [cx + 0.6 * H.a, crown - 0.12 * HH], [cx + 0.75 * H.a, hc - 0.3 * HH],
+        [cx + 0.5 * H.a, hc + 0.1 * HH], [cx - 0.55 * H.a, hc + 0.85 * HH], [cx - 1.05 * H.a, hc + 0.85 * HH],
+        [cx - 1.12 * H.a, hc + 0.05 * HH], [cx - 1.0 * H.a, hc - 0.3 * HH]];
+      stripe(R(back));
+      const [ux, uy] = R([[cx + 0.55 * H.a, hc - 0.32 * HH]])[0];
+      p.ell(ux, uy - 5 * u, 3 * u, 8 * u, GOLD, 1.8 * u);
+    }
   } else if (o.hat === "bonnet") {
     const [bx, by] = R([[cx + (side ? 6 * u : 0), crown + 0.16 * HH]])[0];
     p.arc(bx, by, 0.5 * W, 0.2 * HH, 200, 340, 7 * u, BONNET_BRIM);
     p.arc(bx, by, 0.5 * W + 3.5 * u, 0.2 * HH + 3.5 * u, 200, 340, 1.2 * u);
     const cy = hc + H.b * 0.98;
     p.stroke([[cx - 14 * u, cy - 4 * u], [cx, cy + 2 * u], [cx + 14 * u, cy - 4 * u]], 2 * u, BONNET_BRIM);
+  }
+  // worker's headband: a coloured band across the forehead, clipped to the head shape (worn with no hat)
+  if (o.headband && o.hat !== "nemes") {
+    const yT = hc - 0.42 * HH, yB = hc - 0.24 * HH;
+    p.clip(hp, () => {
+      p.g.fillStyle = o.headband!;
+      p.g.fillRect(cx - 2 * H.a, yT, 4 * H.a, yB - yT);
+      p.g.fillStyle = INK;
+      p.g.fillRect(cx - 2 * H.a, yB - 2 * u, 4 * H.a, 2 * u);
+    });
+    // knot + tails at the back of the head
+    const kx = side ? cx - 0.95 * H.a : cx - 0.9 * H.a;
+    p.dot(kx, (yT + yB) / 2, 4 * u, o.headband);
+    p.stroke([[kx, (yT + yB) / 2 + 2 * u], [kx - 14 * u, (yT + yB) / 2 + 26 * u]], 3 * u, o.headband);
   }
 };
 
@@ -442,6 +500,19 @@ export type FrontOpts = {
 const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
   if (col !== INK) p.stroke([a, b], w + 3, INK);
   p.stroke([a, b], w, col);
+};
+
+/** pharaoh's broad collar: three concentric arcs (gold, lapis, gold) across the upper chest, clipped to the torso */
+const collarArcs = (p: Pen, o: Outfit, tcx: number, chin: number, halfW: number, HH: number, tp: P2[], u: number) => {
+  if (!o.collar) return;
+  const cy = chin + 0.06 * HH;
+  p.clip(tp, () => {
+    const cols = [o.collar!, "#2f5f8a", o.collar!];
+    for (let i = 0; i < 3; i++) {
+      const r = (0.72 + i * 0.2) * halfW;
+      p.arc(tcx, cy, r, r, 0, 180, 6.5 * u, cols[i]);
+    }
+  });
 };
 
 export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
@@ -560,7 +631,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
         p.poly([[xc - 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc - 3.5 * u], [xc + 3.5 * u, yc + 3.5 * u], [xc - 3.5 * u, yc + 3.5 * u]], "#d9dde0", 1.5 * u);
       }
       if (o.sash) p.band([[tcx - 1.3 * T.a, torsoBot - 0.32 * HH], [tcx + 1.3 * T.a, torsoBot - 0.32 * HH]], o.sash, 0.13 * HH, 1.8 * u);
-      for (let i = 0; i < 4; i++) {
+      if (!o.bare) for (let i = 0; i < 4; i++) {
         const y = chin + 0.12 * HH + i * 0.2 * HH;
         if (o.sash && Math.abs(y - (torsoBot - 0.32 * HH)) < 0.08 * HH) continue;
         p.dot(tcx + 2 * u * facing, y, 2.2 * u + 0.8 * u, INK); p.dot(tcx + 2 * u * facing, y, 2.2 * u, o.buttons ?? shade(o.jacket, 0.7));
@@ -591,6 +662,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     p.ell(hx, hy + 31 * u, 3.5 * u, 3.5 * u, "#2b7a4b", 1.5 * u);
     p.dot(hx, hy, 5.5 * u);
   }
+  // pharaoh's broad collar across the upper chest (over the torso, under the head)
+  if (!dress) collarArcs(p, o, tcx, chin, T.a, HH, tp, u);
   // ---- head: rotates with the body, plus its own tilt about the chin ----
   const Ah = A + headTilt, [cpx, cpy] = rotAbout([300, chin], rad(A), [300, hipY]);
   p.rot = Ah ? [rad(Ah), 300, chin, cpx - 300, cpy - chin] : null;
@@ -715,6 +788,8 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
     p.band([lerp2(B0, B1, 0.6), B1], "#8d949c", 2.4 * u, 1.2 * u, "round");
   }
   p.stroke(curve(near[0], near[1], near[2]), 5.2 * u, armCol); p.dot(near[2][0], near[2][1], 5.5 * u);
+  // pharaoh's broad collar across the upper chest (over the torso, under the head)
+  collarArcs(p, o, tcx, chin, T.a, HH, tp, u);
   // ---- head ----
   const hx = 300 + 4 * u;
   hatBehind(p, o, H, hx, hc, light, thick, ow, true);
