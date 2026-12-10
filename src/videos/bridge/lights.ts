@@ -12,7 +12,7 @@ export type LightPreset = {
   sunCol: string; sunI: number; sky: string; ground: string; hemiI: number;         // three lights (unpatched mats only)
   bias: number; normalBias: number;
 };
-export const LIGHTS: Record<"day" | "golden", LightPreset> = {
+export const LIGHTS: Record<"day" | "golden" | "night", LightPreset> = {
   day: {
     az: 75, el: 48,
     lit: [1.58, 1.5, 1.33], shade: [0.3, 0.29, 0.36], lift: [0.05, 0.06, 0.11], lambert: 0.35, sideK: 0.84, term: 0.2,
@@ -31,6 +31,17 @@ export const LIGHTS: Record<"day" | "golden", LightPreset> = {
     sunCol: "#ffab5e", sunI: 5.5, sky: "#d8b0b8", ground: "#8a6a60", hemiI: 0.5,
     bias: -0.0006, normalBias: 0.03,
   },
+  // Night (Alexander, storm over Gordium): moon high, dim cool light, dark blue sky. The storm flash is driven
+  // per-frame in Alexander's world.ts (lightning spikes the sun/hemi intensity); this preset is the base level.
+  night: {
+    az: 30, el: 60,
+    lit: [0.32, 0.38, 0.62], shade: [0.05, 0.06, 0.13], lift: [0.02, 0.02, 0.05], lambert: 0.3, sideK: 0.8, term: 0.15,
+    charTint: [0.72, 0.78, 1.0], charShade: 0.9, charGrad: 0.07, bodyGrad: 0.2, sideTint: [0.7, 0.75, 1.0],
+    blob: [0.3, 0.3, 0.45], actorShadow: false,
+    top: "#0a1230", hor: "#1a2a55", skyCurve: [0.0, 0.5, 0.6], fog: "#1a2a55", fogNear: 25, fogFar: 300, sunDisc: "#000000",
+    sunCol: "#aabbff", sunI: 0.9, sky: "#2a3a66", ground: "#3a3a55", hemiI: 0.4,
+    bias: -0.00025, normalBias: 0.015,
+  },
 };
 
 /** world-only look per light (sky stops by elevation in degrees, river colours, cloud palette). All colours are
@@ -42,7 +53,7 @@ export type WorldLook = {
   sat: number;                                                // shade.ts uSat: world albedo saturation (1 = as painted)
   cloud: { lit: string; mid: string; shade: string };
 };
-export const LOOK: Record<"day" | "golden", WorldLook> = {
+export const LOOK: Record<"day" | "golden" | "night", WorldLook> = {
   day: {
     // depth.md 2.2: horizon #9fb6e6 just above the skyline, upper sky #5e93d9 at ~20 deg (grade: frame top #5997e2)
     sky: { c: ["#b8d0ec", "#9cbfea", "#6a9fe0", "#4f8cdb", "#3373cc"], e: [0, 3, 8, 16, 40] },
@@ -59,5 +70,13 @@ export const LOOK: Record<"day" | "golden", WorldLook> = {
     cloud: { lit: "#ffd2a8", mid: "#f2a08f", shade: "#a98fc4" },
     bounce: [0.04, 0.02, 0.0],
     sat: 1.1,
+  },
+  night: {
+    // storm night: deep blue horizon, near-black zenith; clouds dark slate (the lightning flash lights them per-frame)
+    sky: { c: ["#1a2a55", "#16264e", "#0e1a3a", "#0a1230", "#060a20"], e: [0, 3, 8, 16, 40] },
+    water: { near: "#0e2a4a", mid: "#0a2038", far: "#081528", crest: "#2a4a6a", trough: "#061020", glint: "#aaccff", shade: [0.3, 0.35, 0.5] },
+    cloud: { lit: "#3a4a6a", mid: "#2a3a55", shade: "#1a2438" },
+    bounce: [0, 0, 0],
+    sat: 1.0,
   },
 };

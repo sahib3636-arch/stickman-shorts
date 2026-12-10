@@ -319,7 +319,13 @@ export class InkPass extends Pass {
     this.maskRT.setSize(width, height);
     this.tmpRT.setSize(width, height);
     (this.maskMat.uniforms.texel.value as THREE.Vector2).set(1 / width, 1 / height);
-    this.maskMat.uniforms.pxScale.value = height / 1920; // widths are specified at 1080x1920
+    // Shimmer fix (2026-12-10, Alexander): floor the ink width at low render scales. The line width is
+    // mix(wNear, wFar, t) * pxScale, so at 540x960 (pxScale 0.5, the Khufu judging render) silhouettes were
+    // only ~2.6 px and creases ~1.7 px, drawn from a non-MSAA normal/depth buffer — sub-pixel-thin lines whose
+    // coverage jumps frame to frame as the camera moves, which reads as shimmer/flicker at every asset border.
+    // Flooring pxScale at 0.75 keeps near lines >= ~3.8 px even at 0.5 scale. At 1080x1920 and above
+    // pxScale is >= 1 and this is a no-op, so Bridge/Khufu at full res are unchanged.
+    this.maskMat.uniforms.pxScale.value = Math.max(height / 1920, 0.75); // widths are specified at 1080x1920
   }
 
   override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget) {

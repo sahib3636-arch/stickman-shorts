@@ -24,6 +24,8 @@ export type Outfit = {
   headband?: string;
   /** bare chest (no buttons on the torso): pharaoh and workers */
   bare?: boolean;
+  /** a cloak (colour) — a red blob behind the torso, shoulders to mid-calf (Alexander) */
+  cloak?: string;
 };
 type P2 = [number, number];
 
@@ -456,6 +458,25 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
       const [ux, uy] = R([[cx + 0.55 * H.a, hc - 0.32 * HH]])[0];
       p.ell(ux, uy - 5 * u, 3 * u, 8 * u, GOLD, 1.8 * u);
     }
+  } else if (o.hat === "crest") {
+    // Alexander's bronze crested helmet: a dome over the crown, bronze cheek guards, and a red crest
+    // running front-to-back (a thick arc in front view, a tall fin in profile).
+    const BRONZE = "#b08a3a", CREST = "#c0353a";
+    const dome: P2[] = [[cx - 1.0 * H.a, hc - 0.1 * HH], [cx - 0.95 * H.a, crown - 0.15 * HH], [cx, crown - 0.3 * HH],
+      [cx + 0.95 * H.a, crown - 0.15 * HH], [cx + 1.0 * H.a, hc - 0.1 * HH], [cx + 0.8 * H.a, hc - 0.3 * HH], [cx - 0.8 * H.a, hc - 0.3 * HH]];
+    p.poly(R(dome), BRONZE, ow);
+    // cheek guards: small bronze flaps at the sides of the face
+    for (const s of [-1, 1]) {
+      p.poly(R([[cx + s * 0.95 * H.a, hc - 0.2 * HH], [cx + s * 1.05 * H.a, hc + 0.25 * HH], [cx + s * 0.8 * H.a, hc + 0.3 * HH], [cx + s * 0.72 * H.a, hc - 0.2 * HH]]), BRONZE, 2 * u);
+    }
+    if (!side) {
+      // crest: a red arc over the crown (front view) with a tuft at the top
+      p.arc(cx, crown - 0.22 * HH, 0.5 * H.a, 0.28 * HH, 180, 360, 8 * u, CREST);
+      p.dot(cx, crown - 0.22 * HH - 0.28 * HH, 3.5 * u, CREST);
+    } else {
+      // crest: a tall fin running front-to-back (profile)
+      p.poly(R([[cx - 0.55 * H.a, crown - 0.22 * HH], [cx + 0.75 * H.a, crown - 0.18 * HH], [cx + 0.6 * H.a, crown - 0.55 * HH], [cx - 0.4 * H.a, crown - 0.55 * HH]]), CREST, 2.5 * u);
+    }
   } else if (o.hat === "bonnet") {
     const [bx, by] = R([[cx + (side ? 6 * u : 0), crown + 0.16 * HH]])[0];
     p.arc(bx, by, 0.5 * W, 0.2 * HH, 200, 340, 7 * u, BONNET_BRIM);
@@ -482,7 +503,7 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
 // ---------------- bodies ----------------
 export type Arms = [P2[], P2[]];
 /** held prop; for the hammer the number is the strike 0 (raised) .. 1 (struck) */
-export type Prop = null | "icecream" | "shako" | ["hammer", number];
+export type Prop = null | "icecream" | "shako" | ["hammer", number] | ["sword", number];
 
 const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number }> = {
   adult: { a: 118, torso: 1.1, legs: 1.4, tw: 0.8 },
@@ -611,6 +632,14 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const s0: P2 = [tcx - 0.75 * T.a, torsoBot - 0.2 * HH];
     p.band([s0, [s0[0] - Math.sin(rad(25)) * 0.8 * HH, s0[1] + Math.cos(rad(25)) * 0.8 * HH]], "#c9ccd2", 3 * u, 1.2 * u, "round");
   }
+  // cloak: a coloured panel behind the torso, shoulders to mid-calf (Alexander's red cloak)
+  if (o.cloak) {
+    const cloakPts: P2[] = [
+      [tcx - 0.95 * T.a, chin + 0.1 * HH], [tcx + 0.95 * T.a, chin + 0.1 * HH],
+      [tcx + 1.25 * T.a, torsoBot + 0.6 * HH], [tcx - 1.25 * T.a, torsoBot + 0.6 * HH],
+    ];
+    p.poly(cloakPts, o.cloak, ow);
+  }
   for (const a of arms) if (!a.front) drawArm(a);
   // torso / dress: shaded fill -> clothing clipped to it -> thick-thin ink ring
   if (dress) {
@@ -649,11 +678,22 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       p.ell(hx, hy - 19 * u, 11 * u, 10 * u, "#f7c6d9", 2.2 * u);
       p.dot(hx, hy, 5.5 * u);
     } else if (Array.isArray(prop)) {
-      const ang = rad(-70 + 105 * clamp(prop[1], 0, 1));
+      // the hammer and the sword sweep differently: the hammer starts far back (-70 deg) but the sword
+      // must stay clear of the head when raised, so it starts near-vertical (-25 deg) and sweeps to +35.
+      const ang = prop[0] === "sword" ? rad(-25 + 60 * clamp(prop[1], 0, 1)) : rad(-70 + 105 * clamp(prop[1], 0, 1));
       const Rh = (pts: P2[]) => rotPts(pts, ang, hx, hy);
-      p.band(Rh([[hx, hy + 12 * u], [hx, hy - 44 * u]]), "#8a5a34", 5 * u, 1.5 * u, "round");
-      p.poly(Rh([[hx - 12 * u, hy - 58 * u], [hx + 20 * u, hy - 58 * u], [hx + 20 * u, hy - 42 * u], [hx - 12 * u, hy - 42 * u]]), "#7d848c", 2.2 * u);
-      p.dot(hx, hy, 5.5 * u);
+      if (prop[0] === "sword") {
+        // a drawn sword: dark grip, gold guard, long silver blade with a point — held in the fist.
+        // The blade is long and wide so it reads clearly even at 0.5 render scale.
+        p.band(Rh([[hx, hy + 16 * u], [hx, hy - 6 * u]]), "#5a3b2a", 7 * u, 1.5 * u, "round"); // grip
+        p.band(Rh([[hx - 12 * u, hy - 6 * u], [hx + 12 * u, hy - 6 * u]]), "#d9a441", 5 * u, 1.5 * u, "round"); // guard
+        p.poly(Rh([[hx - 6 * u, hy - 8 * u], [hx + 6 * u, hy - 8 * u], [hx + 3.5 * u, hy - 92 * u], [hx, hy - 100 * u], [hx - 3.5 * u, hy - 92 * u]]), "#e8ecf0", 2.5 * u); // blade
+        p.dot(hx, hy, 5.5 * u);
+      } else {
+        p.band(Rh([[hx, hy + 12 * u], [hx, hy - 44 * u]]), "#8a5a34", 5 * u, 1.5 * u, "round");
+        p.poly(Rh([[hx - 12 * u, hy - 58 * u], [hx + 20 * u, hy - 58 * u], [hx + 20 * u, hy - 42 * u], [hx - 12 * u, hy - 42 * u]]), "#7d848c", 2.2 * u);
+        p.dot(hx, hy, 5.5 * u);
+      }
     }
   }
   if (prop === "shako") { // carried by the left hand
@@ -776,6 +816,14 @@ export const bodySide = (p: Pen, o: Outfit, opts: SideOpts) => {
   } else if (rifle) { near = [S, [S[0] - 4 * u, S[1] + 0.42 * HH], B0]; far = mode === "march" ? swingArm(rad(30) * nearFwd) : swingArm(0); }
   else { near = swingArm(rad(-30) * nearFwd); far = mode === "march" ? swingArm(rad(30) * nearFwd) : null; }
   if (far) { p.stroke(curve(far[0], far[1], far[2]), 5.2 * u, farArm); p.dot(far[2][0], far[2][1], 5.5 * u); }
+  // cloak: a coloured panel behind the torso, shoulders to mid-calf (Alexander's red cloak, profile = back panel)
+  if (o.cloak) {
+    const cloakPts: P2[] = [
+      [tcx - 0.7 * T.a, chin + 0.1 * HH], [tcx + 0.5 * T.a, chin + 0.1 * HH],
+      [tcx + 0.3 * T.a, torsoBot + 0.55 * HH], [tcx - 1.1 * T.a, torsoBot + 0.6 * HH],
+    ];
+    p.poly(cloakPts, o.cloak, ow);
+  }
   p.gradFill(tp, o.jacket, mul(o.jacket, SH_CLOTH), light);
   p.clip(tp, () => {
     if (o.belt) p.band([[tcx - 0.65 * T.a, chin - 0.05 * HH], [tcx + 0.75 * T.a, torsoBot - 0.1 * HH]], o.belt!, 5.5 * u, 1.8 * u);
